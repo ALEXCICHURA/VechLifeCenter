@@ -1,0 +1,161 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вечная Жизнь. Эпицентр</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #00CED1; color: #FFFFFF; text-align: center; padding: 20px; }
+        h1 { font-size: 2em; }
+        form { margin: 20px; padding: 15px; background-color: #008B8B; border-radius: 10px; }
+        input, select, button { padding: 5px; margin: 5px; }
+        button { background-color: #FFD700; color: #008B8B; border: none; }
+        #result { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Вечная Жизнь. Эпицентр</h1>
+    <p>Добро пожаловать к здоровью, науке, прорывам и рейтингам!</p>
+
+    <!-- Форма авторизации -->
+    <form id="authForm">
+        <h3>Авторизация</h3>
+        <label for="authLogin">Логин:</label><br>
+        <input type="text" id="authLogin" name="authLogin" required><br>
+        <label for="authPassword">Пароль:</label><br>
+        <input type="password" id="authPassword" name="authPassword" required><br>
+        <button type="submit">Войти</button>
+    </form>
+
+    <!-- Форма регистрации -->
+    <form id="regForm">
+        <h3>Регистрация</h3>
+        <label for="regLogin">Логин:</label><br>
+        <input type="text" id="regLogin" name="regLogin" required><br>
+        <label for="regPassword">Пароль:</label><br>
+        <input type="password" id="regPassword" name="regPassword" required><br>
+        <label for="regEmail">Email:</label><br>
+        <input type="email" id="regEmail" name="regEmail" required><br>
+        <button type="submit">Зарегистрироваться</button>
+    </form>
+
+    <!-- Форма голосования -->
+    <form id="voteForm">
+        <h3>Голосование</h3>
+        <label for="voteOption">Выберите тему:</label><br>
+        <select id="voteOption" name="voteOption" required>
+            <option value="health">Здоровье</option>
+            <option value="science">Наука</option>
+            <option value="breakthrough">Прорывы</option>
+            <option value="ratings">Рейтинги</option>
+        </select><br>
+        <button type="submit">Проголосовать</button>
+    </form>
+
+    <div id="result"></div>
+
+    <script>
+        // Функция инициализации: загружает сохранённые данные при старте
+        document.addEventListener('DOMContentLoaded', () => {
+            // Инициализация: проверяем, есть ли сохранённые данные в localStorage
+            const savedUsers = JSON.parse(localStorage.getItem('users') || '[]');
+            const savedVotes = JSON.parse(localStorage.getItem('votes') || '{}');
+
+            // Обработчик формы авторизации
+            document.getElementById('authForm').addEventListener('submit', (e) => {
+                e.preventDefault(); // Предотвращение перезагрузки страницы
+                const login = document.getElementById('authLogin').value;
+                const password = document.getElementById('authPassword').value;
+                const users = JSON.parse(localStorage.getItem('users') || '[]');
+
+                // Поиск пользователя в сохранённых данных
+                const user = users.find(u => u.login === login && u.password === password);
+                if (user) {
+                    document.getElementById('result').innerText = `Добро пожаловать, ${login}!`;
+                } else {
+                    document.getElementById('result').innerText = 'Ошибка: неверный логин или пароль.';
+                }
+                // Очистка полей после попытки
+                e.target.reset();
+            });
+
+            // Обработчик формы регистрации
+            document.getElementById('regForm').addEventListener('submit', (e) => {
+                e.preventDefault(); // Предотвращение перезагрузки страницы
+                const login = document.getElementById('regLogin').value;
+                const password = document.getElementById('regPassword').value;
+                const email = document.getElementById('regEmail').value;
+                let users = JSON.parse(localStorage.getItem('users') || '[]');
+
+                // Проверка уникальности логина
+                if (users.find(u => u.login === login)) {
+                    document.getElementById('result').innerText = 'Ошибка: логин уже занят.';
+                } else {
+                    // Добавление нового пользователя
+                    users.push({ login, password, email });
+                    localStorage.setItem('users', JSON.stringify(users));
+                    document.getElementById('result').innerText = `Регистрация успешна, ${login}!`;
+                }
+                // Очистка полей после регистрации
+                e.target.reset();
+            });
+
+            // Обработчик формы голосования
+            document.getElementById('voteForm').addEventListener('submit', (e) => {
+                e.preventDefault(); // Предотвращение перезагрузки страницы
+                const voteOption = document.getElementById('voteOption').value;
+                let votes = JSON.parse(localStorage.getItem('votes') || '{}');
+
+                // Увеличение счётчика голосов для выбранной опции
+                votes[voteOption] = (votes[voteOption] || 0) + 1;
+                localStorage.setItem('votes', JSON.stringify(votes));
+
+                // Вывод результатов голосования
+                const totalVotes = Object.values(votes).reduce((a, b) => a + b, 0);
+                document.getElementById('result').innerText = `Голос за ${voteOption} учтён! Итоги: Здоровье: ${votes.health || 0}, Наука: ${votes.science || 0}, Прорывы: ${votes.breakthrough || 0}, Рейтинги: ${votes.ratings || 0} (Всего: ${totalVotes}).`;
+                // Очистка поля выбора после голосования
+                e.target.reset();
+            });
+        });
+    </script>
+</body>
+</html>
